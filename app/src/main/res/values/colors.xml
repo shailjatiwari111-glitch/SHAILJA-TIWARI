@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_deep">#FF0B1F3A</color>
+    <color name="navy_surface">#FF16335C</color>
+    <color name="ivory_warm">#FFFAF6EC</color>
+    <color name="gold_antique">#FFB8923A</color>
+    <color name="gold_on_light">#FF8A6A1D</color>
+    <color name="neutral_charcoal">#FF52504B</color>
+    <color name="semantic_success">#FF15803D</color>
+    <color name="semantic_error">#FFB91C1C</color>
+    <color name="semantic_warning">#FFB45309</color>
+</resources>

@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private owner-only user account document containing PII, synced XP/gems/streak stats, and privacy preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this document" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string", "format": "email", "description": "PII: strictly owner-readable only" },
+        "goal": { "type": "string" },
+        "totalPoints": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "dailyXp": { "type": "integer" },
+        "lastXpEpochDay": { "type": "integer" },
+        "level": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "highestScore": { "type": "integer" },
+        "gamesPlayedCount": { "type": "integer" },
+        "gems": { "type": "integer" },
+        "hearts": { "type": "integer" },
+        "streakFreezeCount": { "type": "integer" },
+        "lastActiveEpochDay": { "type": "integer" },
+        "lastScratchEpochDay": { "type": "integer" },
+        "avatarEmoji": { "type": "string" },
+        "privacyVisibility": { "type": "string", "enum": ["PUBLIC", "FRIENDS_ONLY", "PRIVATE"] },
+        "showOnlineStatus": { "type": "boolean" },
+        "allowFriendlyChallenges": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Set with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "totalPoints", "level", "streakDays", "createdAt", "updatedAt"]
+    },
+    "PlayerProfile": {
+      "title": "PlayerProfile",
+      "description": "Public/discoverable gamer identity without PII (no email or private fields). Powers Player Connect, leaderboards, and challenge discovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID matching document ID" },
+        "displayName": { "type": "string" },
+        "gamerTag": { "type": "string" },
+        "avatarEmoji": { "type": "string" },
+        "bio": { "type": "string" },
+        "playerLevel": { "type": "integer" },
+        "playerTitle": { "type": "string" },
+        "totalPoints": { "type": "integer" },
+        "weeklyXp": { "type": "integer" },
+        "dailyXp": { "type": "integer" },
+        "lastXpEpochDay": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "highestScore": { "type": "integer" },
+        "gamesPlayedCount": { "type": "integer" },
+        "interests": { "type": "array", "description": "Max 10 gaming interests" },
+        "leagueRank": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "FRIENDS_ONLY", "PRIVATE"] },
+        "isOnline": { "type": "boolean" },
+        "allowFriendlyChallenges": { "type": "boolean" },
+        "showInSuggestedPlayers": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "gamerTag", "playerLevel", "totalPoints", "visibility", "createdAt", "updatedAt"]
+    },
+    "FriendshipEdge": {
+      "title": "FriendshipEdge",
+      "description": "Deterministic bilateral friendship/request edge keyed by sorted UIDs.",
+      "type": "object",
+      "properties": {
+        "userA": { "type": "string" },
+        "userB": { "type": "string" },
+        "participants": { "type": "array", "description": "Exactly 2 UIDs" },
+        "requesterId": { "type": "string" },
+        "recipientId": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userA", "userB", "participants", "requesterId", "recipientId", "status", "createdAt", "updatedAt"]
+    },
+    "FollowEdge": {
+      "title": "FollowEdge",
+      "description": "Unilateral follow relationship stored under the follower's private subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "followeeId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "followeeId", "createdAt"]
+    },
+    "BlockEdge": {
+      "title": "BlockEdge",
+      "description": "Owner-managed user block list entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "blockedUserId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "blockedUserId", "createdAt"]
+    },
+    "FriendlyChallenge": {
+      "title": "FriendlyChallenge",
+      "description": "24-hour TTL asynchronous multiplayer legal quiz duel between two users.",
+      "type": "object",
+      "properties": {
+        "challengerId": { "type": "string" },
+        "challengerName": { "type": "string" },
+        "challengerAvatar": { "type": "string" },
+        "challengeeId": { "type": "string" },
+        "challengeeName": { "type": "string" },
+        "challengeeAvatar": { "type": "string" },
+        "participants": { "type": "array", "description": "Exactly [challengerId, challengeeId]" },
+        "gameCategory": { "type": "string" },
+        "targetQuestions": { "type": "integer" },
+        "challengerScore": { "type": "integer" },
+        "challengeeScore": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "completed", "declined", "expired"] },
+        "expiresAtMs": { "type": "integer" },
+        "winnerName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["challengerId", "challengerName", "challengeeId", "challengeeName", "participants", "gameCategory", "targetQuestions", "challengerScore", "status", "expiresAtMs", "createdAt", "updatedAt"]
+    },
+    "SocialPost": {
+      "title": "SocialPost",
+      "description": "Community feed milestone or challenge post published by an authenticated player.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorGamerTag": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "authorTitle": { "type": "string" },
+        "postType": { "type": "string", "enum": ["ACHIEVEMENT", "HIGH_SCORE", "GAME_COMPLETION", "CHALLENGE_INVITE", "MILESTONE"] },
+        "content": { "type": "string" },
+        "highlightStat": { "type": "string" },
+        "targetPlatform": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["PUBLIC"] },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "authorGamerTag", "postType", "content", "visibility", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostLike": {
+      "title": "PostLike",
+      "description": "Atomic per-user like marker under a social post.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment authored on a public social feed post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "postVisibility": { "type": "string", "enum": ["PUBLIC"] },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorGamerTag": { "type": "string" },
+        "authorAvatar": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "postVisibility", "authorId", "authorName", "text", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Immutable abuse/safety report submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["player", "post", "comment"] },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetId", "targetType", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Owner-only private user account document including email PII and synced progression metrics."
+    },
+    "/users/{userId}/following/{targetId}": {
+      "schema": { "$ref": "#/entities/FollowEdge" },
+      "description": "Owner-managed follow targets."
+    },
+    "/users/{userId}/blocks/{targetId}": {
+      "schema": { "$ref": "#/entities/BlockEdge" },
+      "description": "Owner-managed blocked user IDs."
+    },
+    "/player_profiles/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerProfile" },
+      "description": "Discoverable gamer profile without PII used for Player Connect search, suggestions, and leaderboards."
+    },
+    "/friendships/{edgeId}": {
+      "schema": { "$ref": "#/entities/FriendshipEdge" },
+      "description": "Shared bilateral friend connection or request between two users."
+    },
+    "/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/FriendlyChallenge" },
+      "description": "Asynchronous 24-hour TTL legal quiz duels between two participants."
+    },
+    "/social_posts/{postId}": {
+      "schema": { "$ref": "#/entities/SocialPost" },
+      "description": "Community feed posts shared by authenticated advocates."
+    },
+    "/social_posts/{postId}/likes/{likerId}": {
+      "schema": { "$ref": "#/entities/PostLike" },
+      "description": "Atomic per-user like document paired via batch with social_posts.likesCount."
+    },
+    "/social_posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments nested under each community post."
+    },
+    "/moderation_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Append-only safety and abuse reports."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Ms. Attorney",
+  "description": "Interactive legal learning, daily habits, and gamified productivity for law students and advocates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

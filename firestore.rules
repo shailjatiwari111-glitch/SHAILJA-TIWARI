@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAcceptedFriendWith(otherUid) {
+      return (request.auth.uid <= otherUid &&
+              exists(/databases/$(database)/documents/friendships/$(request.auth.uid + '_' + otherUid)) &&
+              get(/databases/$(database)/documents/friendships/$(request.auth.uid + '_' + otherUid)).data.status == 'accepted') ||
+             (otherUid < request.auth.uid &&
+              exists(/databases/$(database)/documents/friendships/$(otherUid + '_' + request.auth.uid)) &&
+              get(/databases/$(database)/documents/friendships/$(otherUid + '_' + request.auth.uid)).data.status == 'accepted');
+    }
+
+    // --- Validation Helpers (Anti-Update-Gap) ---
+    function isValidUserAccount(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+             (!('goal' in data) || (data.goal is string && data.goal.size() <= 140)) &&
+             data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 10000000 &&
+             (!('weeklyXp' in data) || (data.weeklyXp is int && data.weeklyXp >= 0)) &&
+             (!('dailyXp' in data) || (data.dailyXp is int && data.dailyXp >= 0)) &&
+             (!('lastXpEpochDay' in data) || data.lastXpEpochDay is int) &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500 &&
+             (!('highestScore' in data) || (data.highestScore is int && data.highestScore >= 0 && data.highestScore <= 10000)) &&
+             (!('gamesPlayedCount' in data) || (data.gamesPlayedCount is int && data.gamesPlayedCount >= 0)) &&
+             (!('gems' in data) || (data.gems is int && data.gems >= 0 && data.gems <= 1000000)) &&
+             (!('hearts' in data) || (data.hearts is int && data.hearts >= 0 && data.hearts <= 20)) &&
+             (!('streakFreezeCount' in data) || (data.streakFreezeCount is int && data.streakFreezeCount >= 0 && data.streakFreezeCount <= 100)) &&
+             (!('lastActiveEpochDay' in data) || data.lastActiveEpochDay is int) &&
+             (!('lastScratchEpochDay' in data) || data.lastScratchEpochDay is int) &&
+             (!('avatarEmoji' in data) || (data.avatarEmoji is string && data.avatarEmoji.size() <= 16)) &&
+             (!('privacyVisibility' in data) || data.privacyVisibility in ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE']) &&
+             (!('showOnlineStatus' in data) || data.showOnlineStatus is bool) &&
+             (!('allowFriendlyChallenges' in data) || data.allowFriendlyChallenges is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPlayerProfile(data, playerId) {
+      return data.userId is string && data.userId == playerId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.gamerTag is string && data.gamerTag.size() >= 2 && data.gamerTag.size() <= 40 &&
+             (!('avatarEmoji' in data) || (data.avatarEmoji is string && data.avatarEmoji.size() <= 16)) &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             data.playerLevel is int && data.playerLevel >= 1 && data.playerLevel <= 100 &&
+             (!('playerTitle' in data) || (data.playerTitle is string && data.playerTitle.size() <= 50)) &&
+             data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 10000000 &&
+             (!('weeklyXp' in data) || (data.weeklyXp is int && data.weeklyXp >= 0)) &&
+             (!('dailyXp' in data) || (data.dailyXp is int && data.dailyXp >= 0)) &&
+             (!('lastXpEpochDay' in data) || data.lastXpEpochDay is int) &&
+             (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 36500)) &&
+             (!('highestScore' in data) || (data.highestScore is int && data.highestScore >= 0 && data.highestScore <= 10000)) &&
+             (!('gamesPlayedCount' in data) || (data.gamesPlayedCount is int && data.gamesPlayedCount >= 0)) &&
+             (!('interests' in data) || (data.interests is list && data.interests.size() <= 10 && (data.interests.size() == 0 || (data.interests[0] is string && data.interests[0].size() <= 40)))) &&
+             (!('leagueRank' in data) || (data.leagueRank is string && data.leagueRank.size() <= 40)) &&
+             data.visibility in ['PUBLIC', 'FRIENDS_ONLY', 'PRIVATE'] &&
+             (!('isOnline' in data) || data.isOnline is bool) &&
+             (!('allowFriendlyChallenges' in data) || data.allowFriendlyChallenges is bool) &&
+             (!('showInSuggestedPlayers' in data) || data.showInSuggestedPlayers is bool) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendship(data) {
+      return isValidId(data.userA) && isValidId(data.userB) &&
+             data.userA != data.userB &&
+             data.participants is list && data.participants.size() == 2 &&
+             data.userA in data.participants && data.userB in data.participants &&
+             isValidId(data.requesterId) && isValidId(data.recipientId) &&
+             data.requesterId != data.recipientId &&
+             data.requesterId in data.participants && data.recipientId in data.participants &&
+             data.status in ['pending', 'accepted', 'declined'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChallenge(data) {
+      return isValidId(data.challengerId) && isValidId(data.challengeeId) &&
+             data.challengerId != data.challengeeId &&
+             data.challengerName is string && data.challengerName.size() >= 1 && data.challengerName.size() <= 60 &&
+             (!('challengerAvatar' in data) || (data.challengerAvatar is string && data.challengerAvatar.size() <= 16)) &&
+             data.challengeeName is string && data.challengeeName.size() >= 1 && data.challengeeName.size() <= 60 &&
+             (!('challengeeAvatar' in data) || (data.challengeeAvatar is string && data.challengeeAvatar.size() <= 16)) &&
+             data.participants is list && data.participants.size() == 2 &&
+             data.challengerId in data.participants && data.challengeeId in data.participants &&
+             data.gameCategory is string && data.gameCategory.size() >= 1 && data.gameCategory.size() <= 80 &&
+             data.targetQuestions is int && data.targetQuestions >= 1 && data.targetQuestions <= 20 &&
+             data.challengerScore is int && data.challengerScore >= 0 && data.challengerScore <= 100 &&
+             (!('challengeeScore' in data) || (data.challengeeScore is int && data.challengeeScore >= 0 && data.challengeeScore <= 100)) &&
+             data.status in ['pending', 'completed', 'declined', 'expired'] &&
+             data.expiresAtMs is int && data.expiresAtMs > 0 &&
+             (!('winnerName' in data) || (data.winnerName is string && data.winnerName.size() <= 100)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSocialPost(data) {
+      return isValidId(data.authorId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             data.authorGamerTag is string && data.authorGamerTag.size() >= 2 && data.authorGamerTag.size() <= 40 &&
+             (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 16)) &&
+             (!('authorTitle' in data) || (data.authorTitle is string && data.authorTitle.size() <= 50)) &&
+             data.postType in ['ACHIEVEMENT', 'HIGH_SCORE', 'GAME_COMPLETION', 'CHALLENGE_INVITE', 'MILESTONE'] &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+             (!('highlightStat' in data) || (data.highlightStat is string && data.highlightStat.size() <= 120)) &&
+             (!('targetPlatform' in data) || (data.targetPlatform is string && data.targetPlatform.size() <= 30)) &&
+             data.visibility == 'PUBLIC' &&
+             data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 10000000 &&
+             data.commentsCount is int && data.commentsCount >= 0 && data.commentsCount <= 1000000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPostComment(data, postId) {
+      return data.postId is string && data.postId == postId &&
+             data.postVisibility == 'PUBLIC' &&
+             isValidId(data.authorId) &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+             (!('authorGamerTag' in data) || (data.authorGamerTag is string && data.authorGamerTag.size() <= 40)) &&
+             (!('authorAvatar' in data) || (data.authorAvatar is string && data.authorAvatar.size() <= 16)) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 400 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidModerationReport(data) {
+      return isValidId(data.reporterId) &&
+             data.reporterId == request.auth.uid &&
+             isValidId(data.targetId) &&
+             data.targetType in ['player', 'post', 'comment'] &&
+             data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 240 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. Private User Account & Owner Subcollections ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'totalPoints', 'level', 'streakDays', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'goal', 'totalPoints', 'weeklyXp', 'dailyXp', 'lastXpEpochDay', 'level', 'streakDays', 'highestScore', 'gamesPlayedCount', 'gems', 'hearts', 'streakFreezeCount', 'lastActiveEpochDay', 'lastScratchEpochDay', 'avatarEmoji', 'privacyVisibility', 'showOnlineStatus', 'allowFriendlyChallenges', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming(), userId);
+
+      allow update: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserAccount(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'goal', 'totalPoints', 'weeklyXp', 'dailyXp', 'lastXpEpochDay', 'level', 'streakDays', 'highestScore', 'gamesPlayedCount', 'gems', 'hearts', 'streakFreezeCount', 'lastActiveEpochDay', 'lastScratchEpochDay', 'avatarEmoji', 'privacyVisibility', 'showOnlineStatus', 'allowFriendlyChallenges', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /following/{targetId} {
+        allow get: if isValidId(targetId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(targetId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().followeeId == targetId &&
+                         incoming().keys().hasOnly(['userId', 'followeeId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         exists(/databases/$(database)/documents/player_profiles/$(targetId));
+        allow update: if false;
+        allow delete: if isValidId(targetId) && isOwner(userId);
+      }
+
+      match /blocks/{targetId} {
+        allow get: if isValidId(targetId) && isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isValidId(targetId) && isOwner(userId) &&
+                         incoming().userId == userId &&
+                         incoming().blockedUserId == targetId &&
+                         (!('reason' in incoming()) || (incoming().reason is string && incoming().reason.size() <= 200)) &&
+                         incoming().keys().hasOnly(['userId', 'blockedUserId', 'reason', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt);
+        allow update: if false;
+        allow delete: if isValidId(targetId) && isOwner(userId);
+      }
+    }
+
+    // --- 2. Discoverable Player Profiles (No PII) ---
+    match /player_profiles/{playerId} {
+      allow get: if isSignedIn() && isValidId(playerId) &&
+                    (request.auth.uid == playerId ||
+                     (resource != null &&
+                      (existing().visibility == 'PUBLIC' ||
+                       (existing().visibility == 'FRIENDS_ONLY' && isAcceptedFriendWith(playerId)))));
+      allow list: if isSignedIn() &&
+                    (existing().visibility == 'PUBLIC' || existing().userId == request.auth.uid);
+
+      allow create: if isValidId(playerId) && isOwner(playerId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'gamerTag', 'playerLevel', 'totalPoints', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'gamerTag', 'avatarEmoji', 'bio', 'playerLevel', 'playerTitle', 'totalPoints', 'weeklyXp', 'dailyXp', 'lastXpEpochDay', 'streakDays', 'highestScore', 'gamesPlayedCount', 'interests', 'leagueRank', 'visibility', 'isOnline', 'allowFriendlyChallenges', 'showInSuggestedPlayers', 'createdAt', 'updatedAt']) &&
+                       isValidPlayerProfile(incoming(), playerId);
+
+      allow update: if isValidId(playerId) && isOwner(playerId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidPlayerProfile(incoming(), playerId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'gamerTag', 'avatarEmoji', 'bio', 'playerLevel', 'playerTitle', 'totalPoints', 'weeklyXp', 'dailyXp', 'lastXpEpochDay', 'streakDays', 'highestScore', 'gamesPlayedCount', 'interests', 'leagueRank', 'visibility', 'isOnline', 'allowFriendlyChallenges', 'showInSuggestedPlayers', 'updatedAt']);
+
+      allow delete: if isValidId(playerId) && isOwner(playerId);
+    }
+
+    // --- 3. Friendships & Requests ---
+    match /friendships/{edgeId} {
+      allow get: if isSignedIn() && isValidId(edgeId) && resource != null && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in existing().participants;
+
+      allow create: if isSignedIn() && isValidId(edgeId) &&
+                       incoming().keys().hasAll(['userA', 'userB', 'participants', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userA', 'userB', 'participants', 'requesterId', 'recipientId', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().requesterId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       isValidFriendship(incoming()) &&
+                       exists(/databases/$(database)/documents/player_profiles/$(incoming().recipientId));
+
+      allow update: if isSignedIn() && isValidId(edgeId) &&
+                       request.auth.uid in existing().participants &&
+                       isValidFriendship(incoming()) &&
+                       incoming().userA == existing().userA &&
+                       incoming().userB == existing().userB &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Recipient accepts or declines a pending request
+                         (existing().status == 'pending' &&
+                          request.auth.uid == existing().recipientId &&
+                          incoming().status in ['accepted', 'declined'] &&
+                          incoming().requesterId == existing().requesterId &&
+                          incoming().recipientId == existing().recipientId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         // Action 2: Participant re-sends a previously declined request
+                         (existing().status == 'declined' &&
+                          incoming().requesterId == request.auth.uid &&
+                          incoming().status == 'pending' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['requesterId', 'recipientId', 'status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(edgeId) && request.auth.uid in existing().participants;
+    }
+
+    // --- 4. Friendly Challenges (24h TTL & Terminal Locking) ---
+    match /challenges/{challengeId} {
+      allow get: if isSignedIn() && isValidId(challengeId) && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in existing().participants;
+
+      allow create: if isSignedIn() && isValidId(challengeId) &&
+                       incoming().keys().hasAll(['challengerId', 'challengerName', 'challengeeId', 'challengeeName', 'participants', 'gameCategory', 'targetQuestions', 'challengerScore', 'status', 'expiresAtMs', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['challengerId', 'challengerName', 'challengerAvatar', 'challengeeId', 'challengeeName', 'challengeeAvatar', 'participants', 'gameCategory', 'targetQuestions', 'challengerScore', 'status', 'expiresAtMs', 'createdAt', 'updatedAt']) &&
+                       incoming().challengerId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       isValidChallenge(incoming()) &&
+                       exists(/databases/$(database)/documents/player_profiles/$(incoming().challengeeId));
+
+      allow update: if isSignedIn() && isValidId(challengeId) &&
+                       isValidChallenge(incoming()) &&
+                       existing().status == 'pending' &&
+                       incoming().challengerId == existing().challengerId &&
+                       incoming().challengeeId == existing().challengeeId &&
+                       incoming().participants == existing().participants &&
+                       incoming().challengerScore == existing().challengerScore &&
+                       incoming().targetQuestions == existing().targetQuestions &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Challengee completes duel with real score
+                         (request.auth.uid == existing().challengeeId &&
+                          incoming().status == 'completed' &&
+                          incoming().challengeeScore is int &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['challengeeScore', 'status', 'winnerName', 'updatedAt'])) ||
+                         // Action 2: Challengee declines duel
+                         (request.auth.uid == existing().challengeeId &&
+                          incoming().status == 'declined' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+                         // Action 3: Participant marks expired duel as expired
+                         (request.auth.uid in existing().participants &&
+                          incoming().status == 'expired' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(challengeId) &&
+                       request.auth.uid == existing().challengerId &&
+                       existing().status == 'pending';
+    }
+
+    // --- 5. Community Social Feed, Atomic Likes & Comments ---
+    match /social_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && existing().visibility == 'PUBLIC';
+      allow list: if isSignedIn() && existing().visibility == 'PUBLIC';
+
+      allow create: if isSignedIn() && isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().visibility == 'PUBLIC' &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'authorGamerTag', 'postType', 'content', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorGamerTag', 'authorAvatar', 'authorTitle', 'postType', 'content', 'highlightStat', 'targetPlatform', 'visibility', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       isValidSocialPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) &&
+                       isValidSocialPost(incoming()) &&
+                       incoming().authorId == existing().authorId &&
+                       incoming().visibility == existing().visibility &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Author edits post copy
+                         (request.auth.uid == existing().authorId &&
+                          incoming().likesCount == existing().likesCount &&
+                          incoming().commentsCount == existing().commentsCount &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['content', 'highlightStat', 'updatedAt'])) ||
+                         // Action 2: Atomic Like (+1 paired with likes/{uid} doc)
+                         (incoming().likesCount == existing().likesCount + 1 &&
+                          incoming().commentsCount == existing().commentsCount &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          existsAfter(/databases/$(database)/documents/social_posts/$(postId)/likes/$(request.auth.uid))) ||
+                         // Action 3: Atomic Unlike (-1 paired with deleting likes/{uid} doc)
+                         (incoming().likesCount == existing().likesCount - 1 &&
+                          incoming().likesCount >= 0 &&
+                          incoming().commentsCount == existing().commentsCount &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+                          !existsAfter(/databases/$(database)/documents/social_posts/$(postId)/likes/$(request.auth.uid))) ||
+                         // Action 4: Increment commentsCount (+1) when posting comment
+                         (incoming().commentsCount == existing().commentsCount + 1 &&
+                          incoming().likesCount == existing().likesCount &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(postId) && request.auth.uid == existing().authorId;
+
+      match /likes/{likerId} {
+        allow get: if isSignedIn() && isValidId(likerId) && request.auth.uid == likerId;
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+        allow create: if isSignedIn() && isValidId(likerId) &&
+                         request.auth.uid == likerId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasOnly(['userId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         exists(/databases/$(database)/documents/social_posts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(likerId) && request.auth.uid == likerId;
+      }
+
+      match /comments/{commentId} {
+        allow get: if isSignedIn() && isValidId(commentId) && existing().postVisibility == 'PUBLIC';
+        allow list: if isSignedIn() && existing().postVisibility == 'PUBLIC';
+        allow create: if isSignedIn() && isValidId(commentId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().keys().hasAll(['postId', 'postVisibility', 'authorId', 'authorName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['postId', 'postVisibility', 'authorId', 'authorName', 'authorGamerTag', 'authorAvatar', 'text', 'createdAt']) &&
+                         isValidPostComment(incoming(), postId) &&
+                         exists(/databases/$(database)/documents/social_posts/$(postId));
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(commentId) && request.auth.uid == existing().authorId;
+      }
+    }
+
+    // --- 6. Append-Only Safety & Moderation Reports ---
+    match /moderation_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && existing().reporterId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(reportId) &&
+                       incoming().keys().hasAll(['reporterId', 'targetId', 'targetType', 'reason', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetId', 'targetType', 'reason', 'createdAt']) &&
+                       isValidModerationReport(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

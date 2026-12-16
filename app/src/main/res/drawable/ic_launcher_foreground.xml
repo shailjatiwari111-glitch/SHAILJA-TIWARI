@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scales of Justice Emblem centered inside 66dp safe zone [21..87] -->
+    <!-- Top Finial & Balance Beam -->
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M54,28 A3,3 0 1,1 53.99,28 Z" />
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M30,35.5 L78,35.5 L78,39.5 L30,39.5 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M31.5,33.5 A2.2,2.2 0 1,1 31.49,33.5 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M76.5,33.5 A2.2,2.2 0 1,1 76.49,33.5 Z" />
+
+    <!-- Central Pillar & Stepped Pedestal -->
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M51.8,31 L56.2,31 L56.2,72 L51.8,72 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M53.3,39.5 L54.7,39.5 L54.7,70 L53.3,70 Z" />
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M43.5,72 L64.5,72 L66,75.5 L42,75.5 Z" />
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M38,75.5 L70,75.5 L71.5,80 L36.5,80 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M38,75.5 L70,75.5 L70,76.8 L38,76.8 Z" />
+
+    <!-- Left Scale Strings & Pan -->
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M33.2,39.5 L34.4,39.5 L27.7,57 L26.3,57 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M33.6,39.5 L34.8,39.5 L41.7,57 L40.3,57 Z" />
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M24.8,57 L43.2,57 C42.1,62.6 38.3,65.2 34,65.2 C29.7,65.2 25.9,62.6 24.8,57 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M24.8,57 L43.2,57 L43.2,58.6 L24.8,58.6 Z" />
+
+    <!-- Right Scale Strings & Pan -->
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M73.2,39.5 L74.4,39.5 L67.7,57 L66.3,57 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M73.6,39.5 L74.8,39.5 L81.7,57 L80.3,57 Z" />
+    <path
+        android:fillColor="#B8923A"
+        android:pathData="M64.8,57 L83.2,57 C82.1,62.6 78.3,65.2 74,65.2 C69.7,65.2 65.9,62.6 64.8,57 Z" />
+    <path
+        android:fillColor="#FAF6EC"
+        android:pathData="M64.8,57 L83.2,57 L83.2,58.6 L64.8,58.6 Z" />
+</vector>
